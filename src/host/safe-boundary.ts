@@ -98,9 +98,24 @@ export function resolveBranchBoundary(
     )
   }
 
-  let seedLength = turnEnd.seq + 1
-  while (seedLength < events.length && events[seedLength]?.type !== 'turn/start') seedLength++
-  const forkBoundarySeq = seedLength - 1
+  // The fork seeds the selected turn plus any out-of-band context appended
+  // right after it (plugin context, compaction notices). It must stop before
+  // the next turn's input, including an `agent/inbox/spliced` that carries a
+  // prompt the user already queued in the main conversation; swallowing that
+  // would replay the question inside the new branch.
+  let forkBoundarySeq = turnEnd.seq
+  let nextIndex = events.findIndex(item => item.seq === turnEnd.seq) + 1
+  while (nextIndex > 0 && nextIndex < events.length) {
+    const next = events[nextIndex]
+    if (next === undefined) break
+    if (
+      next.type === 'turn/start'
+      || next.type.startsWith('agent/inbox/')
+      || (next.type === 'user/message' && next.data.source.kind === 'user')
+    ) break
+    forkBoundarySeq = next.seq
+    nextIndex += 1
+  }
   const seed = selectForkSeedRc7(
     SessionId('branch-boundary-validation'),
     events,

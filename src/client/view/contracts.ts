@@ -5,17 +5,25 @@ import type {
   ContextExclusionReason,
 } from '../tree/context-preview.ts'
 
+export interface BranchImagePayload {
+  readonly data: string
+  readonly mediaType: string
+  readonly name: string
+}
+
 export interface AskFollowUpRequest {
   readonly clientRequestId: string
   readonly anchor: MessageNodeView
   readonly question: string
   readonly anchorRange?: AnchorRange
+  readonly images?: readonly BranchImagePayload[]
 }
 
 export interface ContinueBranchRequest {
   readonly clientRequestId: string
   readonly tail: MessageNodeView
   readonly question: string
+  readonly images?: readonly BranchImagePayload[]
 }
 
 export interface DeleteBranchRequest {
@@ -89,6 +97,8 @@ export interface TreeViewLabels {
   readonly savedQuotes: string
   readonly saveQuote: string
   readonly removeQuote: string
+  readonly imagesSelected: string
+  readonly removeImage: string
   readonly quoteNotePlaceholder: string
   readonly markdownCopy: string
   readonly markdownCopied: string
@@ -181,6 +191,8 @@ export const DEFAULT_TREE_VIEW_LABELS: TreeViewLabels = Object.freeze({
   savedQuotes: 'Saved quotes',
   saveQuote: 'Save quote',
   removeQuote: 'Remove quote',
+  imagesSelected: 'Images',
+  removeImage: 'Remove image',
   quoteNotePlaceholder: 'Add an optional comment, Enter saves the quote',
   markdownCopy: 'Copy code',
   markdownCopied: 'Copied',

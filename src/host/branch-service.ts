@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
+import type { ImageAttachmentRef, ImageMediaType } from '@deepseek-ai/dsh-attachment'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { SessionId, type SessionEvent, type SessionHeader } from '@deepseek-ai/dsh-session'
@@ -9,6 +10,7 @@ import type {
   BranchCommandErrorCode,
   BranchCommandResult,
   BranchCommandValue,
+  BranchImageRequest,
   ContinueBranchRequest,
   CreateBranchRequest,
   TreeMutationCapabilities,
@@ -225,6 +227,7 @@ export class NestedFollowupsBranchService extends Service {
     }
     const anchorRange = this.validateRange(request.anchor.range, source.events, boundary)
     const prompt = formatAnchoredQuestion(request.question, anchorRange)
+    const images = await this.saveBranchImages(request.images)
     const reservation = await this.withReservationLock(
       [
         tree.treeId,
@@ -280,6 +283,7 @@ export class NestedFollowupsBranchService extends Service {
         source.header,
         boundary.seed,
         prompt,
+        images,
         tree.rootSessionId,
       )
     }
@@ -316,6 +320,7 @@ export class NestedFollowupsBranchService extends Service {
         handle.agent,
         prompt,
         request.clientRequestId,
+        images,
       )
       void this.observeSettlement(handle, branchId, tree.rootSessionId, activityEpoch)
       return commandSuccess({
@@ -417,7 +422,8 @@ export class NestedFollowupsBranchService extends Service {
     this.notify(tree.rootSessionId)
     try {
       const activityEpoch = this.beginActivity(handle)
-      const messageId = submitBranchTurnRc7(agent, request.question, request.clientRequestId)
+      const images = await this.saveBranchImages(request.images)
+      const messageId = submitBranchTurnRc7(agent, request.question, request.clientRequestId, images)
       void this.observeSettlement(handle, branch.branchId, tree.rootSessionId, activityEpoch)
       return commandSuccess({
         action: 'continue-branch',
@@ -536,6 +542,7 @@ export class NestedFollowupsBranchService extends Service {
     sourceHeader: SessionHeader,
     seed: readonly SessionEvent[],
     prompt: string,
+    images: readonly ImageAttachmentRef[],
     rootSessionId: string,
   ): Promise<BranchCommandResult> {
     let snapshot: SessionSnapshot | undefined
@@ -606,7 +613,7 @@ export class NestedFollowupsBranchService extends Service {
     this.notify(rootSessionId)
     try {
       const activityEpoch = this.beginActivity(handle)
-      const messageId = submitBranchTurnRc7(agent, prompt, branch.clientRequestId)
+      const messageId = submitBranchTurnRc7(agent, prompt, branch.clientRequestId, images)
       void this.observeSettlement(handle, branch.branchId, rootSessionId, activityEpoch)
       return commandSuccess({
         action: 'create-branch',
@@ -766,6 +773,35 @@ export class NestedFollowupsBranchService extends Service {
       if (this.activityEpochs.get(sessionId) === activityEpoch && agent.status === 'idle') {
         await this.releaseHandle(handle)
       }
+    }
+  }
+
+  /**
+   * Store pasted images through the Host attachment service.
+   *
+   * The branch session receives durable references, exactly like the main
+   * composer, so the model route can decide whether it accepts them.
+   */
+  private async saveBranchImages(
+    images: readonly BranchImageRequest[] | undefined,
+  ): Promise<readonly ImageAttachmentRef[]> {
+    if (images === undefined || images.length === 0) return []
+    const attachments = this.ctx.get('attachments')
+    if (attachments === undefined) {
+      throw new BranchCommandError('prompt-failed', 'this Host does not expose image attachments')
+    }
+    try {
+      return await attachments.saveImages(images.map(image => ({
+        data: Buffer.from(image.data, 'base64'),
+        mediaType: image.mediaType as ImageMediaType,
+        name: image.name,
+      })))
+    } catch (error: unknown) {
+      throw new BranchCommandError(
+        'prompt-failed',
+        `could not store the branch image: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      )
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { Agent, AgentHandle, AgentOptions, AgentRegistry } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, freezeMessage, MessageId } from '@deepseek-ai/dsh-llm'
 import {
@@ -215,17 +216,24 @@ export function submitBranchTurnRc7(
   agent: Agent,
   question: string,
   durableMessageId?: string,
+  images: readonly ImageAttachmentRef[] = [],
 ): string {
-  if (question.trim().length === 0) throw new TypeError('branch question must not be empty')
+  if (question.trim().length === 0 && images.length === 0) {
+    throw new TypeError('branch question must not be empty')
+  }
+  const content = [
+    ...question.trim().length === 0 ? [] : [{ type: 'text' as const, text: question }],
+    ...images.map(attachment => ({ type: 'image' as const, attachment })),
+  ]
   const message = durableMessageId === undefined
     ? createUserMessage({
-      content: [{ type: 'text', text: question }],
+      content,
       source: { kind: 'user' },
     })
     : freezeMessage({
       id: MessageId(durableMessageId),
       role: 'user' as const,
-      content: [{ type: 'text' as const, text: question }],
+      content,
       source: { kind: 'user' as const },
     })
   agent.followup(message)

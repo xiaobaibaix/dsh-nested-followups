@@ -119,6 +119,7 @@ export interface CreateBranchRequest {
   readonly clientRequestId: string
   readonly anchor: BranchAnchorRequest
   readonly question: string
+  readonly images?: readonly BranchImageRequest[]
 }
 
 export interface ContinueBranchRequest {
@@ -131,6 +132,14 @@ export interface ContinueBranchRequest {
     readonly seq: number
   }
   readonly question: string
+  readonly images?: readonly BranchImageRequest[]
+}
+
+/** Client-uploaded image bytes, canonical base64. Saved by the Host before the turn is submitted. */
+export interface BranchImageRequest {
+  readonly data: string
+  readonly mediaType: string
+  readonly name: string
 }
 
 export interface DeleteBranchRequest {
@@ -229,6 +238,14 @@ export const treeWatchRequestSchema = z.object({
 
 const requestText = z.string().refine(value => value.trim().length > 0, 'must not be blank')
 
+export const branchImageRequestSchema = z.object({
+  data: z.string().min(1),
+  mediaType: z.string().min(1),
+  name: z.string().min(1),
+}).strict() as z.ZodType<BranchImageRequest>
+
+const branchImagesSchema = z.array(branchImageRequestSchema).max(6).optional()
+
 export const branchAnchorRequestSchema = z.object({
   sessionId: identifier,
   messageId: identifier,
@@ -240,8 +257,13 @@ export const createBranchRequestSchema = z.object({
   ownerSessionId: identifier,
   clientRequestId: identifier,
   anchor: branchAnchorRequestSchema,
-  question: requestText,
-}).strict() as z.ZodType<CreateBranchRequest>
+  question: z.string(),
+  images: branchImagesSchema,
+}).strict().superRefine((value, ctx) => {
+  if (value.question.trim().length === 0 && (value.images === undefined || value.images.length === 0)) {
+    ctx.addIssue({ code: 'custom', path: ['question'], message: 'must not be blank' })
+  }
+}) as z.ZodType<CreateBranchRequest>
 
 export const continueBranchRequestSchema = z.object({
   ownerSessionId: identifier,
@@ -252,8 +274,13 @@ export const continueBranchRequestSchema = z.object({
     messageId: identifier,
     seq: nonNegativeSafeInteger,
   }).strict(),
-  question: requestText,
-}).strict() as z.ZodType<ContinueBranchRequest>
+  question: z.string(),
+  images: branchImagesSchema,
+}).strict().superRefine((value, ctx) => {
+  if (value.question.trim().length === 0 && (value.images === undefined || value.images.length === 0)) {
+    ctx.addIssue({ code: 'custom', path: ['question'], message: 'must not be blank' })
+  }
+}) as z.ZodType<ContinueBranchRequest>
 
 export const deleteBranchRequestSchema = z.object({
   ownerSessionId: identifier,

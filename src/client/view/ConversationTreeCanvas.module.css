@@ -175,7 +175,7 @@
   background-color: var(--dsw-alias-bg-base);
   background-image: radial-gradient(var(--dsw-alias-border-subtle) 0.8px, transparent 0.8px);
   background-size: 18px 18px;
-  cursor: grab;
+  cursor: default;
   touch-action: none;
 }
 
@@ -757,13 +757,11 @@
 }
 
 .anchorControl[data-nested='true'] {
-  animation: nested-anchor-reveal 1ms step-end 260ms both;
+  animation: none;
 }
 
 .anchorControl[data-nested='true'][data-activity='running'] {
-  animation:
-    nested-anchor-reveal 1ms step-end 260ms both,
-    fold-activity-pulse 1200ms ease-in-out 260ms infinite;
+  animation: fold-activity-pulse 1200ms ease-in-out infinite;
 }
 
 .anchorControl[data-rippling='true'] {

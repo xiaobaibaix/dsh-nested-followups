@@ -65,7 +65,7 @@ function installTreeUi(ctx: ClientContext): void {
       return {
         hooks: { treeProjection: controller },
         ensure: () => controller.ensure(),
-        askFollowUp: async ({ clientRequestId, anchor, question, anchorRange }) => {
+        askFollowUp: async ({ clientRequestId, anchor, question, anchorRange, images }) => {
           const result = await ctx.remote.nestedFollowups.createBranch({
             ownerSessionId: String(sessionId),
             clientRequestId,
@@ -76,11 +76,12 @@ function installTreeUi(ctx: ClientContext): void {
               ...(anchorRange === undefined ? {} : { range: anchorRange }),
             },
             question,
+            ...(images === undefined || images.length === 0 ? {} : { images }),
           })
           if (!result.ok) throw commandError(result.error)
           if (!result.value.ok) throw commandError(result.value.error)
         },
-        continueBranch: async ({ clientRequestId, tail, question }) => {
+        continueBranch: async ({ clientRequestId, tail, question, images }) => {
           if (tail.branchId === null) throw new Error('Continue is not available on the main conversation.')
           const result = await ctx.remote.nestedFollowups.continueBranch({
             ownerSessionId: String(sessionId),
@@ -92,6 +93,7 @@ function installTreeUi(ctx: ClientContext): void {
               seq: tail.seq,
             },
             question,
+            ...(images === undefined || images.length === 0 ? {} : { images }),
           })
           if (!result.ok) throw commandError(result.error)
           if (!result.value.ok) throw commandError(result.value.error)

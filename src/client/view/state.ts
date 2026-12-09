@@ -26,6 +26,12 @@ export interface TreeInteractionState {
 export type TreeInteractionAction =
   | { type: 'branch/toggle'; branchId: string; childAnchorDotIds?: readonly string[] }
   | {
+      type: 'branch/reveal'
+      branchId: string
+      childBranchIds: readonly string[]
+      childAnchorDotIds: readonly string[]
+    }
+  | {
       type: 'branch/deep-expand'
       branchIds: readonly string[]
       anchorDotIds: readonly string[]
@@ -107,6 +113,14 @@ export function treeInteractionReducer(
       if (collapsedBranchIds.has(action.branchId)) return { ...state, collapsedBranchIds }
       const anchorDotIds = new Set(state.anchorDotIds)
       for (const anchorDotId of action.childAnchorDotIds ?? []) anchorDotIds.add(anchorDotId)
+      return { ...state, collapsedBranchIds, anchorDotIds }
+    }
+    case 'branch/reveal': {
+      const collapsedBranchIds = new Set(state.collapsedBranchIds)
+      collapsedBranchIds.delete(action.branchId)
+      for (const childBranchId of action.childBranchIds) collapsedBranchIds.add(childBranchId)
+      const anchorDotIds = new Set(state.anchorDotIds)
+      for (const anchorDotId of action.childAnchorDotIds) anchorDotIds.delete(anchorDotId)
       return { ...state, collapsedBranchIds, anchorDotIds }
     }
     case 'branch/deep-expand': {

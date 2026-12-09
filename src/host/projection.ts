@@ -280,7 +280,13 @@ function visibleMessages(events: readonly SessionEvent[], minimumSeq: number, li
     })
   }
   messages.sort((left, right) => left.seq - right.seq)
-  return messages
+  // Tool-only steps end with an assistant message that carries no visible
+  // text. They still matter to the session, but as tree nodes they are empty
+  // cards that add vertical holes, so only completed empty answers disappear.
+  return messages.filter(message =>
+    message.role !== 'assistant'
+    || message.state !== 'complete'
+    || message.text.length > 0)
 }
 
 function nodesForSession(

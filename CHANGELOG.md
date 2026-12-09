@@ -7,7 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Paste images into the tree composer: clipboard images travel with Ask
+  follow-up and Continue, are validated by the host attachment store, and
+  appear as removable chips. A branch question may be image-only.
+- Allow the read-only `web_search` and `web_fetch` tools inside branches so a
+  sub-session can research without leaving the tree.
+- A capsule `+` reveals that branch's own cards while its child branches arrive
+  as capsules; Alt-click still deep-expands the whole subtree.
+
+### Changed
+
+- The fork seed stops before the next turn's input, including an
+  `agent/inbox/spliced` prompt already queued in the main conversation, so a
+  branch no longer replays the mainline's next question. Trailing out-of-band
+  context is still copied.
+- Hide completed assistant messages that carry no visible text (tool-only
+  steps) from the tree.
+
 ### Fixed
+
+- Use the default cursor on the tree viewport instead of a grab cursor that
+  flickered while the pointer moved over transformed layers.
+- The nested anchor button no longer stays hidden and unclickable for 260 ms
+  after a branch finishes folding.
 
 - Restore historical branches after DSH renumbers migrated session events.
   Validate inherited history and relocate anchors by stable message identity,

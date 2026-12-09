@@ -36,7 +36,6 @@ import {
 } from '../tree/minimap.ts'
 import {
   branchesWithUnknownMessageCounts,
-  childAnchorDotIdsForBranch,
   deepExpansionTargetsForAnchor,
   deepExpansionTargetsForBranch,
   deriveFocusState,
@@ -311,6 +310,34 @@ function MessageDetails({
   )
 }
 
+interface ComposerImage {
+  readonly id: string
+  readonly name: string
+  readonly mediaType: string
+  readonly data: string
+}
+
+function readComposerImage(file: File, id: string): Promise<ComposerImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error(`could not read ${file.name}`))
+    reader.onload = () => {
+      const result = reader.result
+      if (typeof result !== 'string') {
+        reject(new Error(`could not read ${file.name}`))
+        return
+      }
+      resolve({
+        id,
+        name: file.name,
+        mediaType: file.type === '' ? 'image/png' : file.type,
+        data: result.slice(result.indexOf(',') + 1),
+      })
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 function FollowUpComposer({
   node,
   mode,
@@ -332,19 +359,21 @@ function FollowUpComposer({
   readonly submit: (
     text: string,
     clientRequestId: string,
-    anchorRange?: AnchorRange,
+    anchorRange: AnchorRange | undefined,
+    images: readonly ComposerImage[],
   ) => Promise<void>
   readonly close: () => void
 }) {
   const [draft, setDraft] = useState('')
   const [clientRequestId] = useState(() => crypto.randomUUID())
   const [pending, setPending] = useState(false)
+  const [images, setImages] = useState<readonly ComposerImage[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const quotes = mode === 'ask' ? savedQuotes : []
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
     const typed = draft.trim()
-    if (typed === '' || pending) return
+    if ((typed === '' && images.length === 0) || pending) return
     // The first pure quote becomes the durable anchor when it matches the
     // source exactly once; the Host prepends that quote block itself. Every
     // other quote, and any quote carrying a note, travels inline.
@@ -354,7 +383,7 @@ function FollowUpComposer({
     const question = composeQuotedQuestion(quotes, typed, headRange !== undefined)
     setPending(true)
     setFailure(null)
-    void submit(question, clientRequestId, headRange).then(() => {
+    void submit(question, clientRequestId, headRange, images).then(() => {
       setPending(false)
       close()
     }, (error: unknown) => {
@@ -397,6 +426,25 @@ function FollowUpComposer({
           ))}
         </div>
       )}
+      {images.length > 0 && (
+        <div className={css.composerQuoteList} data-tree-scroll="true">
+          <span className={css.composerQuoteTitle}>{labels.imagesSelected}</span>
+          {images.map(image => (
+            <div key={image.id} className={css.savedQuoteChip}>
+              <span className={css.savedQuoteText} title={image.name}>{image.name}</span>
+              <button
+                type="button"
+                className={css.savedQuoteRemove}
+                disabled={pending}
+                aria-label={labels.removeImage}
+                onClick={() => { setImages(current => current.filter(item => item.id !== image.id)) }}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {mode === 'ask' && quotes.length === 0 && (
         <p className={css.quoteHint}>{labels.quoteHint}</p>
       )}
@@ -414,11 +462,23 @@ function FollowUpComposer({
           event.preventDefault()
           event.currentTarget.form?.requestSubmit()
         }}
+        onPaste={(event) => {
+          const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'))
+          if (files.length === 0) return
+          event.preventDefault()
+          void Promise.all(
+            files.slice(0, 6).map(file => readComposerImage(file, crypto.randomUUID())),
+          ).then((next) => {
+            setImages(current => [...current, ...next].slice(0, 6))
+          }, (error: unknown) => {
+            setFailure(errorMessage(error))
+          })
+        }}
       />
       {failure !== null && <p className={css.inlineError} role="alert">{failure}</p>}
       <div className={css.composerActions}>
         <Button size="sm" variant="ghost" disabled={pending} onClick={close}>{labels.cancel}</Button>
-        <Button size="sm" variant="primary" disabled={pending || draft.trim() === ''} type="submit">
+        <Button size="sm" variant="primary" disabled={pending || (draft.trim() === '' && images.length === 0)} type="submit">
           {pending
             ? (mode === 'ask' ? labels.askPending : labels.continuePending)
             : (mode === 'ask' ? labels.askFollowUp : labels.continueBranch)}
@@ -1112,10 +1172,17 @@ export function ConversationTreeCanvas({
                                   ...deepExpansionTargetsForBranch(projection, branchId),
                                 })
                               } else {
+                                // Reveal this branch's own cards while every child
+                                // branch arrives collapsed as a capsule, so a long
+                                // folded tail can be opened one level at a time.
+                                const childBranches = projection.branches.filter(
+                                  child => child.record.parentBranchId === branchId,
+                                )
                                 dispatch({
-                                  type: 'branch/toggle',
+                                  type: 'branch/reveal',
                                   branchId,
-                                  childAnchorDotIds: childAnchorDotIdsForBranch(projection, branchId),
+                                  childBranchIds: childBranches.map(child => child.record.branchId),
+                                  childAnchorDotIds: childBranches.map(child => child.record.anchorMessageId),
                                 })
                               }
                             }}
@@ -1144,7 +1211,7 @@ export function ConversationTreeCanvas({
                               aria-label={messagesAvailable ? undefined : labels.branchMessageCountUnknown}>
                               {messagesAvailable ? `+${capsule.messageCount}` : '—'}
                             </span>
-                            {messagesAvailable && <span className={css.capsuleArrow} aria-hidden="true">›</span>}
+                            {messagesAvailable && <span className={css.capsuleArrow} aria-hidden="true">+</span>}
                           </button>
                           {onDeleteBranch !== undefined && (
                             <button
@@ -1177,7 +1244,7 @@ export function ConversationTreeCanvas({
                                 </span>
                               )}
                               <span className={css.capsuleCount}>+{expandingCapsule.messageCount}</span>
-                              <span className={css.capsuleArrow}>›</span>
+                              <span className={css.capsuleArrow}>+</span>
                             </span>
                           )}
                           <span className={css.branchRegionLabel}>{labels.independentContext}</span>
@@ -1309,17 +1376,21 @@ export function ConversationTreeCanvas({
                       ? composerLayout.rect.y + 18
                       : composerLayout.rect.y + composerLayout.rect.height + 24,
                   }}
-                  submit={(question, clientRequestId, anchorRange) => {
+                  submit={(question, clientRequestId, anchorRange, images) => {
                     beginStreamFollow()
                     const anchorNode = composerTargetNode ?? composerNode
+                    const imagePayload = images.length === 0
+                      ? {}
+                      : { images: images.map(image => ({ data: image.data, mediaType: image.mediaType, name: image.name })) }
                     const request = composerMode === 'ask'
                       ? onAskFollowUp!({
                         clientRequestId,
                         anchor: anchorNode,
                         question,
                         ...(anchorRange === undefined ? {} : { anchorRange }),
+                        ...imagePayload,
                       })
-                      : onContinueBranch!({ clientRequestId, tail: composerNode, question })
+                      : onContinueBranch!({ clientRequestId, tail: composerNode, question, ...imagePayload })
                     return request.then((value) => {
                       if (composerMode === 'ask') clearQuotes(anchorNode.nodeId)
                       return value

@@ -44,6 +44,8 @@ export type NestedFollowupsLocaleKey =
   | 'tree.savedQuotes'
   | 'tree.saveQuote'
   | 'tree.removeQuote'
+  | 'tree.imagesSelected'
+  | 'tree.removeImage'
   | 'tree.quoteNotePlaceholder'
   | 'tree.markdownCopy'
   | 'tree.markdownCopied'
@@ -143,6 +145,8 @@ export const en: Record<NestedFollowupsLocaleKey, string> = {
   'tree.savedQuotes': 'Saved quotes',
   'tree.saveQuote': 'Save quote',
   'tree.removeQuote': 'Remove quote',
+  'tree.imagesSelected': 'Images',
+  'tree.removeImage': 'Remove image',
   'tree.quoteNotePlaceholder': 'Add an optional comment, Enter saves the quote',
   'tree.markdownCopy': 'Copy code',
   'tree.markdownCopied': 'Copied',
@@ -236,6 +240,8 @@ export const zh: Record<NestedFollowupsLocaleKey, string> = {
   'tree.savedQuotes': '已保存的引用',
   'tree.saveQuote': '保存引用',
   'tree.removeQuote': '删除引用',
+  'tree.imagesSelected': '图片',
+  'tree.removeImage': '删除图片',
   'tree.quoteNotePlaceholder': '补充说明（可选），回车保存引用',
   'tree.markdownCopy': '复制代码',
   'tree.markdownCopied': '已复制',
@@ -350,6 +356,8 @@ export function labelsFrom(t: TranslateNS<typeof NS>): TreeViewLabels {
     savedQuotes: t('tree.savedQuotes'),
     saveQuote: t('tree.saveQuote'),
     removeQuote: t('tree.removeQuote'),
+    imagesSelected: t('tree.imagesSelected'),
+    removeImage: t('tree.removeImage'),
     quoteNotePlaceholder: t('tree.quoteNotePlaceholder'),
     markdownCopy: t('tree.markdownCopy'),
     markdownCopied: t('tree.markdownCopied'),

@@ -34,6 +34,9 @@ export const READ_ONLY_TOOL_NAMES: ReadonlySet<string> = Object.freeze(new Set([
   'list_agents',
   // @deepseek-ai/dsh-tool-goal — reader only
   'get_goal',
+  // @deepseek-ai/dsh-tool-web — readers only
+  'web_search',
+  'web_fetch',
 ]))
 
 /**
