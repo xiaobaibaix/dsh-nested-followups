@@ -220,6 +220,13 @@ function visibleMessages(events: readonly SessionEvent[], minimumSeq: number, li
     })
   }
 
+  const lastUserSeqByTurn = new Map<number, number>()
+  for (const event of ordered) {
+    if (event.type !== 'user/message') continue
+    const turn = turnAtUserEvent.get(event.seq)
+    if (turn === undefined) continue
+    lastUserSeqByTurn.set(turn, Math.max(lastUserSeqByTurn.get(turn) ?? -1, event.seq))
+  }
   const messages: VisibleMessage[] = []
   for (const event of ordered) {
     if (event.seq < minimumSeq) continue
@@ -269,7 +276,7 @@ function visibleMessages(events: readonly SessionEvent[], minimumSeq: number, li
       role: 'assistant',
       messageId: `stream-${partial.turn}-${partial.step}`,
       turn: partial.turn,
-      seq: partial.seq,
+      seq: Math.max(partial.seq, (lastUserSeqByTurn.get(partial.turn) ?? -1) + 1),
       time: partial.time,
       text,
       state: endings.has(partial.turn)
