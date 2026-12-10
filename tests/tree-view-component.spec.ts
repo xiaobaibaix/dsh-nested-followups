@@ -507,7 +507,7 @@ describe('conversation tree canvas', () => {
     expect(css).toContain('capsule-row-from-cards 200ms ease-in-out')
     expect(css).toContain('animation-delay: var(--fold-card-delay, 0ms)')
     expect(css).toContain('branch-card-exit 200ms ease-in-out')
-    expect(css).toContain('opacity 150ms ease, transform 150ms ease')
+    expect(css).toContain('opacity 150ms ease, color 150ms ease')
     expect(component).toContain('* 70}ms`')
     expect(component).toContain('* 60}ms`')
     expect(component).toContain('position.depth - 1) * 260')
